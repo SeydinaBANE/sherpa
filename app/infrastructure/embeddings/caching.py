@@ -4,6 +4,7 @@ import hashlib
 import json
 
 from app.domain.ports import CachePort, EmbeddingPort
+from app.infrastructure.observability.metrics import CACHE_HITS, CACHE_MISSES
 
 
 def _cache_key(model: str, text: str) -> str:
@@ -35,8 +36,10 @@ class CachingEmbedding:
         for index, text in enumerate(texts):
             cached = await self._cache.get(_cache_key(self._model, text))
             if cached is not None:
+                CACHE_HITS.labels(cache="embedding").inc()
                 results[index] = json.loads(cached)
             else:
+                CACHE_MISSES.labels(cache="embedding").inc()
                 missing_indexes.append(index)
                 missing_texts.append(text)
         if missing_texts:

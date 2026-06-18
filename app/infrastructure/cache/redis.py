@@ -20,7 +20,16 @@ class RedisCache:
         if self._client is None:
             from redis.asyncio import Redis
 
-            self._client = cast(_RedisClient, Redis.from_url(self._url, decode_responses=True))
+            self._client = cast(
+                _RedisClient,
+                Redis.from_url(
+                    self._url,
+                    decode_responses=True,
+                    socket_keepalive=True,
+                    retry_on_timeout=True,
+                    health_check_interval=30,
+                ),
+            )
         return self._client
 
     async def get(self, key: str) -> str | None:

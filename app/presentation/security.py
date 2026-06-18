@@ -39,7 +39,7 @@ async def rate_limit(
     settings = get_settings()
     if not settings.rate_limit_enabled:
         return
-    if not limiter.allow(_client_identity(request, x_api_key)):
+    if not await limiter.allow(_client_identity(request, x_api_key)):
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Trop de requêtes, réessayez plus tard",
@@ -54,7 +54,7 @@ async def enforce_quota(
     settings = get_settings()
     if not settings.quota_enabled:
         return
-    if not quota.allow(_client_identity(request, x_api_key)):
+    if not await quota.allow(_client_identity(request, x_api_key)):
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Quota journalier dépassé",

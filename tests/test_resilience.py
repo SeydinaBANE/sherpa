@@ -80,11 +80,11 @@ async def test_budget_raises_when_exceeded_and_resets_per_day() -> None:
 
     days = {"d": date(2026, 1, 1)}
     budget = DailyTokenBudget(daily_budget=100, today=lambda: days["d"])
-    budget.charge(80)
+    await budget.charge(80)
     with pytest.raises(BudgetExceededError):
-        budget.charge(30)
+        await budget.charge(30)
     days["d"] = date(2026, 1, 2)
-    budget.charge(90)
+    await budget.charge(90)
 
 
 # ─── ResilientLLM ──────────────────────────────────────────────

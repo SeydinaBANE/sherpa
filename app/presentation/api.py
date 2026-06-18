@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
+from structlog.typing import FilteringBoundLogger
 
 from app import __version__
 from app.config import MemoryBackend, get_settings
@@ -47,13 +48,19 @@ def _register_exception_handlers(app: FastAPI) -> None:
     async def _agent_output(_: Request, exc: AgentOutputError) -> JSONResponse:
         return JSONResponse(status_code=502, content={"detail": str(exc)})
 
+    @app.exception_handler(Exception)
+    async def _global_error(request: Request, exc: Exception) -> JSONResponse:
+        log: FilteringBoundLogger = get_logger("sherpa.error")
+        log.exception("unhandled_exception", path=str(request.url))
+        return JSONResponse(status_code=500, content={"detail": "Erreur interne du serveur"})
+
 
 @asynccontextmanager
 async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     log = get_logger("sherpa.startup")
 
-    if settings.memory_backend is MemoryBackend.SQL:
+    if settings.memory_backend is MemoryBackend.SQL and not settings.is_production:
         import alembic.command
         import alembic.config
 

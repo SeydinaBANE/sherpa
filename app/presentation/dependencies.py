@@ -40,7 +40,10 @@ from app.infrastructure.persistence.memory_inmemory import InMemoryStudyMemory
 from app.infrastructure.persistence.memory_sql import SqlStudyMemory
 from app.infrastructure.ratelimit.in_memory import FixedWindowRateLimiter
 from app.infrastructure.ratelimit.quota import DailyRequestQuota
+from app.infrastructure.ratelimit.quota_redis import RedisDailyRequestQuota
+from app.infrastructure.ratelimit.redis_ratelimit import RedisFixedWindowRateLimiter
 from app.infrastructure.resilience.budget import DailyTokenBudget
+from app.infrastructure.resilience.budget_redis import RedisDailyTokenBudget
 from app.infrastructure.resilience.circuit_breaker import CircuitBreaker
 from app.infrastructure.retrieval.hybrid import HybridRetriever
 from app.infrastructure.retrieval.in_memory import InMemoryRetriever
@@ -84,8 +87,14 @@ def get_retriever() -> RetrieverPort:
 
 
 @lru_cache(maxsize=1)
-def get_rate_limiter() -> FixedWindowRateLimiter:
+def get_rate_limiter() -> FixedWindowRateLimiter | RedisFixedWindowRateLimiter:
     settings = get_settings()
+    if settings.cache_backend is CacheBackend.REDIS:
+        return RedisFixedWindowRateLimiter(
+            redis_url=settings.redis_url,
+            limit=settings.rate_limit_requests,
+            window_seconds=settings.rate_limit_window_seconds,
+        )
     return FixedWindowRateLimiter(
         limit=settings.rate_limit_requests,
         window_seconds=settings.rate_limit_window_seconds,
@@ -93,8 +102,13 @@ def get_rate_limiter() -> FixedWindowRateLimiter:
 
 
 @lru_cache(maxsize=1)
-def get_request_quota() -> DailyRequestQuota:
+def get_request_quota() -> DailyRequestQuota | RedisDailyRequestQuota:
     settings = get_settings()
+    if settings.cache_backend is CacheBackend.REDIS:
+        return RedisDailyRequestQuota(
+            redis_url=settings.redis_url,
+            limit=settings.daily_request_quota,
+        )
     return DailyRequestQuota(limit=settings.daily_request_quota)
 
 
@@ -114,14 +128,20 @@ def get_llm() -> LLMPort:
     breaker = CircuitBreaker(
         failure_threshold=settings.breaker_failure_threshold,
         reset_timeout=settings.breaker_reset_timeout,
+        name="llm",
     )
+    budget: DailyTokenBudget | RedisDailyTokenBudget
+    if settings.cache_backend is CacheBackend.REDIS:
+        budget = RedisDailyTokenBudget(settings.redis_url, settings.daily_token_budget)
+    else:
+        budget = DailyTokenBudget(settings.daily_token_budget)
     resilient = ResilientLLM(
         inner=AnthropicLLM(api_key=settings.anthropic_api_key),
         breaker=breaker,
         attempts=settings.llm_max_retries,
         base_delay=settings.llm_retry_base_delay,
         timeout=settings.llm_timeout_seconds,
-        budget=DailyTokenBudget(settings.daily_token_budget),
+        budget=budget,
     )
     if settings.llm_cache_enabled:
         return CachingLLM(resilient, get_cache(), ttl_seconds=settings.llm_cache_ttl_seconds)

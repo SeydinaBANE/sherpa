@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 
 from app.domain.ports import CachePort, LLMPort
+from app.infrastructure.observability.metrics import CACHE_HITS, CACHE_MISSES
 
 
 def _cache_key(system: str, prompt: str, model: str, max_tokens: int) -> str:
@@ -22,7 +23,9 @@ class CachingLLM:
         key = _cache_key(system, prompt, model, max_tokens)
         cached = await self._cache.get(key)
         if cached is not None:
+            CACHE_HITS.labels(cache="llm").inc()
             return cached
+        CACHE_MISSES.labels(cache="llm").inc()
         result = await self._inner.complete(
             system=system, prompt=prompt, model=model, max_tokens=max_tokens
         )

@@ -11,7 +11,14 @@ from .models import Base
 
 
 def create_engine(url: str) -> AsyncEngine:
-    return create_async_engine(url)
+    kwargs: dict[str, object] = {}
+    if not url.startswith("sqlite"):
+        kwargs["pool_size"] = 20
+        kwargs["max_overflow"] = 10
+        kwargs["pool_timeout"] = 5.0
+        kwargs["pool_pre_ping"] = True
+        kwargs["pool_recycle"] = 300
+    return create_async_engine(url, **kwargs)
 
 
 def create_session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
