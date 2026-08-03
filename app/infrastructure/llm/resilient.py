@@ -4,6 +4,7 @@ import asyncio
 
 from app.domain.ports import LLMPort
 from app.infrastructure.resilience.budget import DailyTokenBudget
+from app.infrastructure.resilience.budget_redis import RedisDailyTokenBudget
 from app.infrastructure.resilience.circuit_breaker import CircuitBreaker
 from app.infrastructure.resilience.retry import Sleeper, retry_async
 
@@ -18,7 +19,7 @@ class ResilientLLM:
         attempts: int = 3,
         base_delay: float = 0.2,
         timeout: float = 30.0,
-        budget: DailyTokenBudget | None = None,
+        budget: DailyTokenBudget | RedisDailyTokenBudget | None = None,
         sleep: Sleeper = asyncio.sleep,
     ) -> None:
         self._inner = inner
@@ -31,7 +32,7 @@ class ResilientLLM:
 
     async def complete(self, system: str, prompt: str, model: str, max_tokens: int) -> str:
         if self._budget is not None:
-            self._budget.charge(max_tokens)
+            await self._budget.charge(max_tokens)
 
         async def _call() -> str:
             return await asyncio.wait_for(

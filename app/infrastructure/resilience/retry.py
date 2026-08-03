@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import random
 from collections.abc import Awaitable, Callable
 from typing import TypeVar
 
@@ -16,6 +17,7 @@ async def retry_async(
     base_delay: float,
     retry_on: tuple[type[BaseException], ...] = (Exception,),
     sleep: Sleeper = asyncio.sleep,
+    jitter: float = 0.1,
 ) -> T:
     if attempts < 1:
         raise ValueError("attempts must be >= 1")
@@ -25,5 +27,6 @@ async def retry_async(
         except Exception as error:
             if not isinstance(error, retry_on) or attempt == attempts - 1:
                 raise
-            await sleep(base_delay * (2**attempt))
+            delay = base_delay * (2**attempt) + random.uniform(0, jitter)
+            await sleep(delay)
     raise RuntimeError("unreachable")  # pragma: no cover

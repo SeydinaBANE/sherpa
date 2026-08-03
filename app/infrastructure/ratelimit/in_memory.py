@@ -3,6 +3,8 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 
+from app.infrastructure.observability.metrics import RATE_LIMIT_BLOCKED
+
 
 class FixedWindowRateLimiter:
     """Limiteur fenêtre fixe en mémoire (horloge injectable, état par identité)."""
@@ -18,7 +20,7 @@ class FixedWindowRateLimiter:
         self._clock = clock
         self._state: dict[str, tuple[int, int]] = {}
 
-    def allow(self, identity: str) -> bool:
+    async def allow(self, identity: str) -> bool:
         window = int(self._clock() // self._window)
         entry = self._state.get(identity)
         if entry is None or entry[0] != window:
@@ -26,6 +28,7 @@ class FixedWindowRateLimiter:
             return True
         _, count = entry
         if count >= self._limit:
+            RATE_LIMIT_BLOCKED.labels(limiter="fixed_window").inc()
             return False
         self._state[identity] = (window, count + 1)
         return True

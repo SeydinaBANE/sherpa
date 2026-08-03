@@ -20,8 +20,8 @@ spec:
             - containerPort: 8000
           resources:
             limits:
-              cpu: "1"
-              memory: 512Mi
+              cpu: "2"
+              memory: 1Gi
           env:
             - name: SHERPA_ENV
               value: production
@@ -36,6 +36,8 @@ spec:
             - name: SHERPA_AUTH_ENABLED
               value: "true"
             - name: SHERPA_RATE_LIMIT_ENABLED
+              value: "true"
+            - name: SHERPA_QUOTA_ENABLED
               value: "true"
             # Secrets injectés depuis Secret Manager (clés API, URLs DB/Redis/Qdrant)
             - name: SHERPA_ANTHROPIC_API_KEY

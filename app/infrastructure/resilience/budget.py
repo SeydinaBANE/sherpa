@@ -17,7 +17,7 @@ class DailyTokenBudget:
         self._day: date | None = None
         self._used = 0
 
-    def charge(self, tokens: int) -> None:
+    async def charge(self, tokens: int) -> None:
         current_day = self._today()
         if current_day != self._day:
             self._day = current_day
